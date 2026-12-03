@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SUW A-Math Clock" />
+  <title>SUW A-Math Clock — Open House 2026</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/suw-logo.png" />
+  <link rel="icon" type="image/png" href="assets/suw-logo.png" />
+  <style>
+    :root {
+      --bg: #000000;
+      --panel-bg: #050505;
+      --border-inactive: #3d3d3d;
+      --border-active: #ffffff;
+      --border-overtime: #ff3b30;
+      --text-inactive: #585858;
+      --text-active: #ffffff;
+      --text-overtime: #ff453a;
+      --accent-purple: #8e5ea2;
+      --accent-red: #e53935;
+      --accent-green: #30d158;
+      --modal-bg: #161618;
+      --modal-border: #2c2c2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text-active);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 0;
+    }
+
+    /* Horizontal / Side-by-Side mode for iPad / Landscape */
+    .app.layout-horizontal {
+      flex-direction: row;
+    }
+
+    .app.layout-horizontal .player-panel.top {
+      transform: none;
+    }
+
+    .app.layout-horizontal .control-bar {
+      flex-direction: column;
+      width: 72px;
+      height: auto;
+      padding: 16px 0;
+    }
+
+    /* Player Clock Panel */
+    .player-panel {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel-bg);
+      border: 2px solid var(--border-inactive);
+      border-radius: 16px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+      overflow: hidden;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .player-panel.top {
+      transform: rotate(180deg);
+    }
+
+    .player-panel.active {
+      border: 3px solid var(--border-active);
+      background: #000000;
+      box-shadow: 0 0 24px rgba(255, 255, 255, 0.08) inset;
+    }
+
+    .player-panel.overtime {
+      border-color: rgba(255, 59, 48, 0.45);
+    }
+
+    .player-panel.active.overtime {
+      border: 3px solid var(--border-overtime);
+      box-shadow: 0 0 28px rgba(255, 59, 48, 0.22) inset;
+    }
+
+    .player-panel.timeout {
+      border: 3px solid var(--border-overtime);
+      background: rgba(255, 59, 48, 0.14);
+      animation: timeoutPulse 1s infinite alternate;
+    }
+
+    @keyframes timeoutPulse {
+      from { background: rgba(255, 59, 48, 0.12); }
+      to { background: rgba(255, 59, 48, 0.28); }
+    }
+
+    .player-panel:active.can-tap {
+      background: #111111;
+    }
+
+    /* Top Row inside each clock panel: Logo (left) + Move Counter (right) */
+    .panel-header {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 4px 10px;
+      border-radius: 8px;
+      opacity: 0.45;
+      transition: opacity 0.15s ease;
+    }
+
+    .player-panel.active .logo-badge {
+      opacity: 0.96;
+    }
+
+    .logo-badge img {
+      height: clamp(20px, 3.6vh, 34px);
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .move-counter {
+      font-size: clamp(22px, 4.2vh, 36px);
+      font-weight: 500;
+      color: var(--text-inactive);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.5px;
+      transition: color 0.12s ease;
+    }
+
+    .player-panel.active .move-counter {
+      color: var(--text-active);
+    }
+
+    /* Giant Time Display */
+    .time-display {
+      font-size: clamp(68px, 19vw, 168px);
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: 2px;
+      color: var(--text-inactive);
+      font-variant-numeric: tabular-nums;
+      transition: color 0.12s ease;
+      pointer-events: none;
+    }
+
+    .app.layout-horizontal .time-display {
+      font-size: clamp(56px, 11vw, 150px);
+    }
+
+    .player-panel.active .time-display {
+      color: var(--text-active);
+    }
+
+    .player-panel.overtime .time-display {
+      color: rgba(255, 69, 58, 0.55);
+    }
+
+    .player-panel.active.overtime .time-display,
+    .player-panel.timeout .time-display {
+      color: var(--text-overtime);
+    }
+
+    /* Status / Overtime Penalty Pill at bottom of each panel */
+    .panel-footer {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 28px;
+      pointer-events: none;
+    }
+
+    .status-pill {
+      font-size: clamp(12px, 2vh, 16px);
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .status-pill.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .status-pill.ready-hint {
+      color: #8e8e93;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .status-pill.penalty {
+      color: #ffffff;
+      background: rgba(255, 59, 48, 0.85);
+    }
+
+    .status-pill.timeout-tag {
+      color: #ffffff;
+      background: #ff3b30;
+      text-transform: uppercase;
+    }
+
+    /* Center Control Bar (matches reference screenshot 4-icon bar) */
+    .control-bar {
+      height: clamp(58px, 9vh, 76px);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 8px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      background: none;
+      border: none;
+      color: #8e8e93;
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    .ctrl-btn svg {
+      width: 26px;
+      height: 26px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .ctrl-btn.pause-active {
+      color: var(--accent-red);
+    }
+
+    .ctrl-btn.play-active {
+      color: var(--accent-green);
+    }
+
+    /* Modal Backdrop & Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--modal-bg);
+      border: 1px solid var(--modal-border);
+      border-radius: 20px;
+      padding: 20px;
+      color: #ffffff;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-close {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #ffffff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .preset-btn {
+      background: #242426;
+      border: 1px solid #3a3a3c;
+      color: #ffffff;
+      padding: 10px 6px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .preset-btn.selected {
+      background: var(--accent-purple);
+      border-color: #b784cc;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid #2c2c2e;
+    }
+
+    .field-label {
+      font-size: 15px;
+      color: #e5e5ea;
+    }
+
+    .field-sub {
+      font-size: 12px;
+      color: #8e8e93;
+      margin-top: 2px;
+    }
+
+    .num-input-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .num-input {
+      width: 64px;
+      background: #242426;
+      border: 1px solid #3a3a3c;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      padding: 8px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #3a3a3c;
+      transition: 0.2s;
+      border-radius: 28px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent-purple);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn-primary, .btn-secondary, .btn-danger {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent-purple);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #2c2c2e;
+      color: #ffffff;
+    }
+
+    .btn-danger {
+      background: var(--accent-red);
+      color: #ffffff;
+    }
+
+    .modal-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #2c2c2e;
+      gap: 6px;
+    }
+
+    .modal-brand .logo-pill {
+      background: #ffffff;
+      padding: 6px 14px;
+      border-radius: 10px;
+    }
+
+    .modal-brand img {
+      height: 30px;
+      display: block;
+    }
+
+    .modal-brand span {
+      font-size: 12px;
+      color: #8e8e93;
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <!-- Player 1 (Top - Rotated 180deg in vertical mode) -->
+    <section class="player-panel top" id="panel-0" data-player="0" role="button" aria-label="Player 1 Clock">
+      <div class="panel-header">
+        <div class="logo-badge">
+          <img src="assets/suw-logo.png" alt="SUW Open House 2026" />
+        </div>
+        <div class="move-counter" id="moves-0">0</div>
+      </div>
+      <div class="time-display" id="time-0">22:00</div>
+      <div class="panel-footer">
+        <span class="status-pill ready-hint visible" id="status-0">แตะเพื่อเริ่มเวลาอีกฝ่าย</span>
+      </div>
+    </section>
+
+    <!-- Center Control Bar -->
+    <nav class="control-bar" aria-label="Clock Controls">
+      <!-- 1. Timer Preset / Setup -->
+      <button class="ctrl-btn" id="btn-time" title="ตั้งเวลา (Time Setup)" aria-label="ตั้งเวลา">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path d="M12 9v4l2.5 1.5"></path>
+          <path d="M5 3L2 6"></path>
+          <path d="M22 6l-3-3"></path>
+        </svg>
+      </button>
+
+      <!-- 2. Pause / Resume -->
+      <button class="ctrl-btn" id="btn-pause" title="หยุดชั่วคราว / เดินต่อ" aria-label="หยุดชั่วคราว">
+        <svg id="icon-pause" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"></rect>
+        </svg>
+        <svg id="icon-play" viewBox="0 0 24 24" style="display:none;">
+          <polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"></polygon>
+        </svg>
+      </button>
+
+      <!-- 3. Reset -->
+      <button class="ctrl-btn" id="btn-reset" title="รีเซ็ตเวลา" aria-label="รีเซ็ตเวลา">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+
+      <!-- 4. Settings -->
+      <button class="ctrl-btn" id="btn-settings" title="ตั้งค่าเพิ่มเติม" aria-label="ตั้งค่าเพิ่มเติม">
+        <svg viewBox="0 0 24 24">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Player 2 (Bottom) -->
+    <section class="player-panel bottom" id="panel-1" data-player="1" role="button" aria-label="Player 2 Clock">
+      <div class="panel-header">
+        <div class="logo-badge">
+          <img src="assets/suw-logo.png" alt="SUW Open House 2026" />
+        </div>
+        <div class="move-counter" id="moves-1">0</div>
+      </div>
+      <div class="time-display" id="time-1">22:00</div>
+      <div class="panel-footer">
+        <span class="status-pill ready-hint visible" id="status-1">แตะเพื่อเริ่มเวลาอีกฝ่าย</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Time Setup -->
+  <div class="modal-backdrop" id="modal-time">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">⏱️ ตั้งเวลาการแข่งขัน</h2>
+        <button class="modal-close" data-close="modal-time">&times;</button>
+      </div>
+
+      <div class="preset-grid" id="preset-grid">
+        <button class="preset-btn" data-min="15">15 นาที</button>
+        <button class="preset-btn" data-min="20">20 นาที</button>
+        <button class="preset-btn selected" data-min="22">22 นาที</button>
+        <button class="preset-btn" data-min="25">25 นาที</button>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-label">เวลาเริ่มต้น (นาที : วินาที)</div>
+          <div class="field-sub">ค่ามาตรฐาน A-Math คือ 22:00</div>
+        </div>
+        <div class="num-input-group">
+          <input type="number" id="input-min" class="num-input" min="0" max="99" value="22" />
+          <span>:</span>
+          <input type="number" id="input-sec" class="num-input" min="0" max="59" value="0" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-label">เวลาติดลบสูงสุด (นาที)</div>
+          <div class="field-sub">เดินถอยหลังถึง 00:00 แล้วติดลบได้ถึง -05:00</div>
+        </div>
+        <div class="num-input-group">
+          <span>-</span>
+          <input type="number" id="input-overtime" class="num-input" min="0" max="30" value="5" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close="modal-time">ยกเลิก</button>
+        <button class="btn-primary" id="btn-save-time">บันทึก &amp; รีเซ็ต</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ ตั้งค่าเพิ่มเติม</h2>
+        <button class="modal-close" data-close="modal-settings">&times;</button>
+      </div>
+
+      <div class="field-row" style="border-top:none;">
+        <div>
+          <div class="field-label">เสียงกดสลับฝั่ง &amp; เตือนหมดเวลา</div>
+          <div class="field-sub">เสียงคลิกตอนกด และเสียงเตือนเมื่อติดลบ</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-sound" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-label">แสดงคะแนนติดลบ A-Math</div>
+          <div class="field-sub">หักนาทีละ -10 คะแนน เมื่อเวลาติดลบ</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-penalty" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-label">โหมดแนวนอน (ซ้าย - ขวา)</div>
+          <div class="field-sub">เหมาะสำหรับวาง iPad / แท็บเล็ตแนวนอน</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-horizontal" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="modal-brand">
+        <div class="logo-pill">
+          <img src="assets/suw-logo.png" alt="SUW Open House 2026" />
+        </div>
+        <span>SUW A-Math Competition Clock</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Reset -->
+  <div class="modal-backdrop" id="modal-reset">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">รีเซ็ตนาฬิกา?</h2>
+        <button class="modal-close" data-close="modal-reset">&times;</button>
+      </div>
+      <p style="margin: 0 0 18px; color: #aeaeb2; font-size: 15px; line-height: 1.5;">
+        ต้องการรีเซ็ตเวลาของทั้งสองฝั่งกลับไปเริ่มต้นใหม่ใช่ไหมคะ?
+      </p>
+      <div class="modal-actions">
+        <button class="btn-secondary" data-close="modal-reset">ยกเลิก</button>
+        <button class="btn-danger" id="btn-confirm-reset">รีเซ็ตเลย</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ===== State =====
+      const config = {
+        initialMs: 22 * 60 * 1000,   // Default 22:00
+        overtimeMaxMs: 5 * 60 * 1000, // Default -05:00
+        sound: true,
+        showPenalty: true,
+        horizontal: false,
+      };
+
+      // Load saved preferences
+      try {
+        const saved = JSON.parse(localStorage.getItem('suw_amath_clock_cfg') || 'null');
+        if (saved) Object.assign(config, saved);
+      } catch (_) {}
+
+      let state = 'ready'; // 'ready' | 'running' | 'paused' | 'finished'
+      let activePlayer = null; // 0 or 1
+      let times = [config.initialMs, config.initialMs];
+      let moves = [0, 0];
+      let crossedZero = [false, false];
+      let lastTick = 0;
+      let rafId = null;
+      let wakeLock = null;
+
+      // ===== DOM =====
+      const appEl = document.getElementById('app');
+      const panels = [document.getElementById('panel-0'), document.getElementById('panel-1')];
+      const timeEls = [document.getElementById('time-0'), document.getElementById('time-1')];
+      const moveEls = [document.getElementById('moves-0'), document.getElementById('moves-1')];
+      const statusEls = [document.getElementById('status-0'), document.getElementById('status-1')];
+
+      const btnTime = document.getElementById('btn-time');
+      const btnPause = document.getElementById('btn-pause');
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+      const btnReset = document.getElementById('btn-reset');
+      const btnSettings = document.getElementById('btn-settings');
+
+      const inputMin = document.getElementById('input-min');
+      const inputSec = document.getElementById('input-sec');
+      const inputOvertime = document.getElementById('input-overtime');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+
+      const toggleSound = document.getElementById('toggle-sound');
+      const togglePenalty = document.getElementById('toggle-penalty');
+      const toggleHorizontal = document.getElementById('toggle-horizontal');
+
+      // ===== Web Audio API (Zero-dependency crisp sounds) =====
+      let audioCtx = null;
+      function getAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playClick() {
+        if (!config.sound) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      function playOvertimeBeep() {
+        if (!config.sound) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.16].forEach((offset) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now + offset);
+          gain.gain.setValueAtTime(0.22, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.13);
+        });
+      }
+
+      function playTimeoutAlarm() {
+        if (!config.sound) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [0, 0.25, 0.5].forEach((offset) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(660, now + offset);
+          gain.gain.setValueAtTime(0.2, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.22);
+        });
+      }
+
+      // ===== Wake Lock (Keep Screen Awake) =====
+      async function requestWakeLock() {
+        if ('wakeLock' in navigator && !wakeLock) {
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+          } catch (_) {}
+        }
+      }
+
+      function releaseWakeLock() {
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state === 'running') {
+          requestWakeLock();
+        }
+      });
+
+      // ===== Formatting =====
+      function formatTime(ms) {
+        if (ms > 0) {
+          const totalSec = Math.ceil(ms / 1000);
+          const m = Math.floor(totalSec / 60);
+          const s = totalSec % 60;
+          return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        if (ms === 0) return '00:00';
+        const overSec = Math.ceil(Math.abs(ms) / 1000);
+        const m = Math.floor(overSec / 60);
+        const s = overSec % 60;
+        return `-${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function getPenaltyPoints(ms) {
+        if (ms >= 0) return 0;
+        return Math.ceil(Math.abs(ms) / 60000) * 10;
+      }
+
+      // ===== Render =====
+      function render() {
+        const limitNeg = -config.overtimeMaxMs;
+
+        for (let i = 0; i < 2; i++) {
+          const isActive = activePlayer === i && (state === 'running' || state === 'paused');
+          const isOvertime = times[i] < 0;
+          const isTimeout = times[i] <= limitNeg && (config.overtimeMaxMs > 0 ? times[i] <= limitNeg : times[i] <= 0);
+
+          timeEls[i].textContent = formatTime(times[i]);
+          moveEls[i].textContent = moves[i];
+
+          panels[i].classList.toggle('active', isActive && state === 'running');
+          panels[i].classList.toggle('overtime', isOvertime);
+          panels[i].classList.toggle('timeout', state === 'finished' && isTimeout);
+          panels[i].classList.toggle('can-tap', state === 'ready' || (state === 'running' && activePlayer === i));
+
+          const pill = statusEls[i];
+          pill.className = 'status-pill';
+
+          if (state === 'ready') {
+            pill.textContent = 'แตะเพื่อเริ่มเวลาอีกฝ่าย';
+            pill.classList.add('ready-hint', 'visible');
+          } else if (state === 'finished' && isTimeout) {
+            const pts = getPenaltyPoints(times[i]);
+            pill.textContent = config.showPenalty && pts > 0
+              ? `หมดเวลา (${formatTime(times[i])} | -${pts} คะแนน)`
+              : `หมดเวลา (${formatTime(times[i])})`;
+            pill.classList.add('timeout-tag', 'visible');
+          } else if (isOvertime && config.showPenalty) {
+            const pts = getPenaltyPoints(times[i]);
+            pill.textContent = `ติดลบ -${pts} คะแนน`;
+            pill.classList.add('penalty', 'visible');
+          } else if (state === 'paused' && activePlayer === i) {
+            pill.textContent = 'หยุดชั่วคราว (PAUSED)';
+            pill.classList.add('ready-hint', 'visible');
+          }
+        }
+
+        // Control Bar Pause/Play icon
+        if (state === 'running') {
+          iconPause.style.display = 'block';
+          iconPlay.style.display = 'none';
+          btnPause.classList.add('pause-active');
+          btnPause.classList.remove('play-active');
+        } else if (state === 'paused') {
+          iconPause.style.display = 'none';
+          iconPlay.style.display = 'block';
+          btnPause.classList.remove('pause-active');
+          btnPause.classList.add('play-active');
+        } else {
+          iconPause.style.display = 'block';
+          iconPlay.style.display = 'none';
+          btnPause.classList.remove('pause-active', 'play-active');
+        }
+      }
+
+      // ===== Timer Loop =====
+      function tick(now) {
+        if (state !== 'running' || activePlayer === null) return;
+        const delta = now - lastTick;
+        lastTick = now;
+
+        const p = activePlayer;
+        const prevTime = times[p];
+        times[p] -= delta;
+
+        // Crossed 00:00 into overtime
+        if (prevTime > 0 && times[p] <= 0 && !crossedZero[p]) {
+          crossedZero[p] = true;
+          if (config.overtimeMaxMs > 0) {
+            playOvertimeBeep();
+          }
+        }
+
+        const limitNeg = -config.overtimeMaxMs;
+        if (times[p] <= limitNeg) {
+          times[p] = limitNeg;
+          state = 'finished';
+          playTimeoutAlarm();
+          releaseWakeLock();
+          render();
+          return;
+        }
+
+        render();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ===== Player Tap =====
+      function handlePlayerTap(playerIdx) {
+        if (state === 'finished') return;
+
+        // Ready -> tapping your own clock starts the OPPONENT's clock
+        if (state === 'ready') {
+          activePlayer = playerIdx === 0 ? 1 : 0;
+          state = 'running';
+          lastTick = performance.now();
+          playClick();
+          requestWakeLock();
+          render();
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+
+        // Running -> only tapping the ACTIVE player's clock switches turn
+        if (state === 'running' && activePlayer === playerIdx) {
+          // Commit elapsed time up to exact tap moment
+          const now = performance.now();
+          times[playerIdx] -= (now - lastTick);
+          lastTick = now;
+
+          moves[playerIdx] += 1;
+          activePlayer = playerIdx === 0 ? 1 : 0;
+          playClick();
+          render();
+        }
+      }
+
+      panels.forEach((panel, idx) => {
+        panel.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          handlePlayerTap(idx);
+        });
+      });
+
+      // ===== Controls =====
+      function pauseGame() {
+        if (state !== 'running') return;
+        const now = performance.now();
+        if (activePlayer !== null) {
+          times[activePlayer] -= (now - lastTick);
+        }
+        state = 'paused';
+        if (rafId) cancelAnimationFrame(rafId);
+        releaseWakeLock();
+        render();
+      }
+
+      function resumeGame() {
+        if (state !== 'paused' || activePlayer === null) return;
+        state = 'running';
+        lastTick = performance.now();
+        requestWakeLock();
+        render();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function resetGame() {
+        if (rafId) cancelAnimationFrame(rafId);
+        state = 'ready';
+        activePlayer = null;
+        times = [config.initialMs, config.initialMs];
+        moves = [0, 0];
+        crossedZero = [false, false];
+        releaseWakeLock();
+        render();
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem('suw_amath_clock_cfg', JSON.stringify(config));
+        } catch (_) {}
+      }
+
+      function applyLayout() {
+        appEl.classList.toggle('layout-horizontal', config.horizontal);
+      }
+
+      btnPause.addEventListener('click', () => {
+        if (state === 'running') pauseGame();
+        else if (state === 'paused') resumeGame();
+      });
+
+      btnReset.addEventListener('click', () => {
+        if (state === 'ready') {
+          resetGame();
+          return;
+        }
+        if (state === 'running') pauseGame();
+        openModal('modal-reset');
+      });
+
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        closeModal('modal-reset');
+        resetGame();
+      });
+
+      // ===== Modals =====
+      function openModal(id) {
+        if (state === 'running') pauseGame();
+        document.getElementById(id).classList.add('open');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+
+      document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) backdrop.classList.remove('open');
+        });
+      });
+
+      // Time Setup Modal
+      btnTime.addEventListener('click', () => {
+        const totalSec = Math.round(config.initialMs / 1000);
+        inputMin.value = Math.floor(totalSec / 60);
+        inputSec.value = totalSec % 60;
+        inputOvertime.value = Math.round(config.overtimeMaxMs / 60000);
+        syncPresetHighlight();
+        openModal('modal-time');
+      });
+
+      function syncPresetHighlight() {
+        const m = parseInt(inputMin.value, 10);
+        const s = parseInt(inputSec.value, 10);
+        presetBtns.forEach((b) => {
+          b.classList.toggle('selected', parseInt(b.dataset.min, 10) === m && s === 0);
+        });
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          inputMin.value = btn.dataset.min;
+          inputSec.value = 0;
+          syncPresetHighlight();
+        });
+      });
+
+      inputMin.addEventListener('input', syncPresetHighlight);
+      inputSec.addEventListener('input', syncPresetHighlight);
+
+      document.getElementById('btn-save-time').addEventListener('click', () => {
+        const mins = Math.max(0, Math.min(99, parseInt(inputMin.value, 10) || 0));
+        const secs = Math.max(0, Math.min(59, parseInt(inputSec.value, 10) || 0));
+        const otMins = Math.max(0, Math.min(30, parseInt(inputOvertime.value, 10) || 0));
+
+        const totalMs = (mins * 60 + secs) * 1000;
+        config.initialMs = totalMs > 0 ? totalMs : 22 * 60 * 1000;
+        config.overtimeMaxMs = otMins * 60 * 1000;
+        saveConfig();
+        closeModal('modal-time');
+        resetGame();
+      });
+
+      // Settings Modal
+      btnSettings.addEventListener('click', () => {
+        toggleSound.checked = config.sound;
+        togglePenalty.checked = config.showPenalty;
+        toggleHorizontal.checked = config.horizontal;
+        openModal('modal-settings');
+      });
+
+      toggleSound.addEventListener('change', () => {
+        config.sound = toggleSound.checked;
+        saveConfig();
+      });
+
+      togglePenalty.addEventListener('change', () => {
+        config.showPenalty = togglePenalty.checked;
+        saveConfig();
+        render();
+      });
+
+      toggleHorizontal.addEventListener('change', () => {
+        config.horizontal = toggleHorizontal.checked;
+        saveConfig();
+        applyLayout();
+      });
+
+      // Register Service Worker for offline PWA support
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+
+      // Init
+      applyLayout();
+      render();
+    })();
+  </script>
+</body>
+</html>
